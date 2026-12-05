@@ -35,6 +35,7 @@ import {
   upstreamAssumesCaching,
   withDefaultTarget,
 } from "../providers/index.js";
+import { GOLEM_PROBE_HEADER } from "../proxy/health-probe.js";
 // Narrow modules rather than `../proxy/index.js`: that barrel reaches server.ts,
 // which imports `undici` (~270ms), and both of these only read a JSON file.
 import { type LimitPrediction, readLimitState } from "../proxy/limit-prediction.js";
@@ -112,8 +113,9 @@ const DEFAULT_PROBE_TIMEOUT_MS = 1_500;
 
 /**
  * True when an HTTP server answers at all on `127.0.0.1:port` — any status
- * code counts (the proxy forwards upstream, so even an upstream error reply
- * proves the proxy itself is alive). Never rejects.
+ * code counts. A current proxy answers the tagged request itself; an older
+ * daemon forwards it upstream, and even that error reply proves the proxy is
+ * alive. Never rejects.
  */
 export function probeProxy(
   port: number,
@@ -121,7 +123,14 @@ export function probeProxy(
 ): Promise<boolean> {
   return new Promise((resolve) => {
     const req = http.request(
-      { host: "127.0.0.1", port, path: "/", method: "GET", timeout: timeoutMs },
+      {
+        host: "127.0.0.1",
+        port,
+        path: "/",
+        method: "GET",
+        timeout: timeoutMs,
+        headers: { [GOLEM_PROBE_HEADER]: "1" },
+      },
       (res) => {
         res.resume(); // drain; we only care that something answered
         resolve(true);
