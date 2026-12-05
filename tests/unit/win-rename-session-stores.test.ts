@@ -11,7 +11,9 @@ import { readSessionTree, writeSessionTree } from "../../src/session/session-tre
 
 const tmp = useTempDirs("golem-win-rename-session-");
 const platform = useFakePlatform();
-const TURN = { role: "user", content: "hello", timestamp: "2026-10-09T00:00:00.000Z" };
+// Not a fixed date: the store prunes turns older than its 30-day maxAgeMs, so a
+// literal timestamp turns this test red once the calendar passes it.
+const TURN = { role: "user", content: "hello", timestamp: new Date().toISOString() };
 
 describe("session stores ride out a Windows rename sharing violation", () => {
   it("conversation-store: EPERM twice then success appends the turn (win32)", async () => {
