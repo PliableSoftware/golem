@@ -32,6 +32,11 @@ function renderWebFetchGreen(report: StatusReport): string {
   if (g.foreign_ca !== undefined) {
     return `NODE_EXTRA_CA_CERTS is owned by ${g.foreign_ca} — left alone; served WebFetches show as denied (red)`;
   }
+  if (g.wired && g.in_host_session === false) {
+    // `trusted` is read from THIS process's env, so a plain shell can never see
+    // it — "restart Claude Code" would send the user round in circles.
+    return "loopback CA wired; not checkable from this shell — run `golem status` inside Claude Code (a plain terminal never inherits NODE_EXTRA_CA_CERTS)";
+  }
   if (g.wired) {
     return "loopback CA wired but NOT in this session — restart Claude Code (env is read once at startup)";
   }
@@ -311,6 +316,15 @@ export function renderStatus(report: StatusReport): string {
   // honest for a project that declares none.
   for (const configured of workers) {
     const worker = configured.worker;
+    // The agent lane is not a registry target — the harness runs a subagent on
+    // the model, and Golem cannot spawn one. Saying "FAILS CLOSED" about it was
+    // a false alarm; saying "target ..." would be a false route.
+    if (configured.lane === "agent") {
+      lines.push(
+        `  ${worker}: agent lane — the harness runs a subagent on ${configured.model ?? configured.target}`,
+      );
+      continue;
+    }
     // A target that resolves to nothing means the worker throws on EVERY
     // dispatch. Naming its model would advertise something that can never run.
     if (configured.target_unknown === true) {

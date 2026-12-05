@@ -79,6 +79,13 @@ export interface StatusReport {
     readonly trusted: boolean;
     /** Set when something else owns the variable — we never overwrite it (§121-C). */
     readonly foreign_ca?: string;
+    /**
+     * This `golem status` is running inside a Claude Code session (its env
+     * carries `CLAUDECODE=1`). `trusted` reads THIS process's env, so from an
+     * ordinary shell it is false by construction — restarting Claude Code can
+     * never change it, and the report must not say it can.
+     */
+    readonly in_host_session?: boolean;
   };
   readonly proxy: {
     readonly port: number;
@@ -251,6 +258,11 @@ export interface StatusReport {
     readonly target_unknown?: boolean;
     /** R9.10: false when this worker's target is not local — the honest bit. */
     readonly local?: boolean;
+    /**
+     * `"agent"`: the harness runs a subagent on `model`; Golem never dispatches
+     * it, so `target` is the model id and is NOT a registry target.
+     */
+    readonly lane?: "agent";
   }[];
   /**
    * Update status, from the LAST cached `golem update --check` (read-only, no
