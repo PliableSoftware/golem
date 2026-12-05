@@ -24,6 +24,7 @@ import { gunzipSync } from "node:zlib";
 import { type Dispatcher, Pool } from "undici";
 import { mapUpstreamError, PROXY_ERROR_HEADER } from "./errors.js";
 import { forwardableRequestHeaders, forwardableResponseHeaders } from "./headers.js";
+import { GOLEM_PROBE_HEADER } from "./health-probe.js";
 import { classifyRateLimit, decideRetry } from "./rate-limit-retry.js";
 import {
   BodyBudget,
@@ -194,6 +195,17 @@ export class GolemProxy {
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({}));
       }
+      return;
+    }
+
+    // Golem's own liveness probe (`probeProxy`, hit by `golem status` and the
+    // VS Code poll). It only needs to know that the proxy answers, so answer it
+    // here — forwarding `GET /` upstream cost a round trip to the paid API per
+    // poll and logged a 404 each time. Gated on the probe header, never on the
+    // path alone: a client's own `GET /` still passes through untouched.
+    if (req.method === "GET" && req.url === "/" && req.headers[GOLEM_PROBE_HEADER] !== undefined) {
+      res.writeHead(200, { "content-type": "text/plain" });
+      res.end("golem proxy\n");
       return;
     }
 

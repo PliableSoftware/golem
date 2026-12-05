@@ -35,6 +35,7 @@ import {
   upstreamAssumesCaching,
   withDefaultTarget,
 } from "../providers/index.js";
+import { GOLEM_PROBE_HEADER } from "../proxy/health-probe.js";
 // Narrow modules rather than `../proxy/index.js`: that barrel reaches server.ts,
 // which imports `undici` (~270ms), and both of these only read a JSON file.
 import { type LimitPrediction, readLimitState } from "../proxy/limit-prediction.js";
@@ -121,7 +122,14 @@ export function probeProxy(
 ): Promise<boolean> {
   return new Promise((resolve) => {
     const req = http.request(
-      { host: "127.0.0.1", port, path: "/", method: "GET", timeout: timeoutMs },
+      {
+        host: "127.0.0.1",
+        port,
+        path: "/",
+        method: "GET",
+        timeout: timeoutMs,
+        headers: { [GOLEM_PROBE_HEADER]: "1" },
+      },
       (res) => {
         res.resume(); // drain; we only care that something answered
         resolve(true);
