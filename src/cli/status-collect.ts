@@ -113,8 +113,9 @@ const DEFAULT_PROBE_TIMEOUT_MS = 1_500;
 
 /**
  * True when an HTTP server answers at all on `127.0.0.1:port` — any status
- * code counts (the proxy forwards upstream, so even an upstream error reply
- * proves the proxy itself is alive). Never rejects.
+ * code counts. A current proxy answers the tagged request itself; an older
+ * daemon forwards it upstream, and even that error reply proves the proxy is
+ * alive. Never rejects.
  */
 export function probeProxy(
   port: number,

@@ -7,6 +7,7 @@
  */
 
 import type { IncomingHttpHeaders } from "node:http";
+import { GOLEM_PROBE_HEADER } from "./health-probe.js";
 
 /** RFC 9110 §7.6.1 hop-by-hop headers — never forwarded in either direction. */
 const HOP_BY_HOP = new Set([
@@ -49,7 +50,8 @@ const RETIRED_BYPASS_HEADER = "x-golem-bypass";
 
 /**
  * Headers to forward upstream: incoming headers minus hop-by-hop headers,
- * proxy-owned request headers, and the retired `x-golem-bypass` header.
+ * proxy-owned request headers, the retired `x-golem-bypass` header, and the
+ * `x-golem-probe` liveness marker.
  */
 export function forwardableRequestHeaders(
   headers: IncomingHttpHeaders,
@@ -60,6 +62,9 @@ export function forwardableRequestHeaders(
     if (value === undefined) continue;
     if (HOP_BY_HOP.has(name) || REQUEST_STRIPPED.has(name) || alsoStripped.has(name)) continue;
     if (name === RETIRED_BYPASS_HEADER) continue;
+    // Golem's liveness-probe marker: answered locally by a current proxy, but a
+    // near-miss (or an older daemon) would otherwise forward it to the provider.
+    if (name === GOLEM_PROBE_HEADER) continue;
     // Node joins duplicate headers; names are already lowercased.
     out[name] = value;
   }
