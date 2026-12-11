@@ -57,14 +57,59 @@ export function findProjectDir(startDir: string = process.cwd(), rootDir?: strin
 }
 
 /**
+ * Git-Bash / MSYS report Windows paths as `/d/Projects/x`, which `existsSync` on
+ * Windows cannot resolve. Rewrite that form to `D:\Projects\x`; every other
+ * input (and every other platform) is returned untouched.
+ */
+export function normalizeHostPath(p: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform !== "win32") return p;
+  const m = /^\/([a-zA-Z])(?:\/(.*))?$/.exec(p);
+  if (m === null) return p;
+  return `${m[1]?.toUpperCase()}:\\${(m[2] ?? "").replaceAll("/", "\\")}`;
+}
+
+/**
+ * The project directory for a set of host-reported candidate directories, best
+ * first. The first candidate with a `.golem/settings.json` at or above it wins.
+ * When none is inside a Golem project, the first candidate given is returned
+ * as-is (the old "fall back to cwd itself"). `process.cwd()` is used only when
+ * no candidate was given at all: a host that DID report a directory outside any
+ * project must not be redirected into whatever project this process runs in.
+ *
+ * Several candidates exist because no single one is reliable: `current_dir`
+ * follows every `cd` (so it is often a subdirectory, and a nested `.golem` there
+ * can shadow the real project), while a launch directory does not move.
+ */
+export function resolveProjectDir(candidates: ReadonlyArray<string | undefined>): string {
+  const real = candidates
+    .filter((c): c is string => typeof c === "string" && c.length > 0)
+    .map((c) => normalizeHostPath(c));
+  const start = real.length > 0 ? real : [process.cwd()];
+  for (const c of start) {
+    const found = findProjectDir(c);
+    if (found !== null) return found;
+  }
+  return start[0] ?? process.cwd();
+}
+
+/**
  * The project directory for a hook/status payload's `cwd`. A host reports the
  * session's CURRENT directory, which follows every `cd`, so it is often a
  * subdirectory; per-project state (`.golem/proxy.pid`, settings, session state)
  * lives at the project root. Falls back to `cwd` itself outside any project.
  */
 export function projectDirFor(cwd?: string): string {
-  const start = cwd ?? process.cwd();
-  return findProjectDir(start) ?? start;
+  return resolveProjectDir([cwd]);
+}
+
+/**
+ * {@link projectDirFor} for a hook entry point. Claude Code exports
+ * `CLAUDE_PROJECT_DIR` to hook commands (docs: code.claude.com/docs/en/hooks) —
+ * the launch directory, which does not follow `cd` — so it is tried before the
+ * payload's `cwd`.
+ */
+export function projectDirForHook(cwd?: string): string {
+  return resolveProjectDir([process.env.CLAUDE_PROJECT_DIR, cwd]);
 }
 
 export function settingsFilePaths(opts: {

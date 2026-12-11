@@ -80,6 +80,8 @@ export interface SessionInput {
   readonly sevenDayPct?: number | undefined;
   readonly modelName?: string | undefined;
   readonly cwd?: string | undefined;
+  /** `workspace.project_dir` — where Claude Code was launched; does not follow `cd`. */
+  readonly projectDir?: string | undefined;
 }
 
 /** Golem-side state for the line. */
@@ -271,6 +273,7 @@ export function parseSessionInput(raw: string): SessionInput {
     sevenDayPct: num(sevenDay.used_percentage),
     modelName: typeof model.display_name === "string" ? model.display_name : undefined,
     cwd: typeof ws.current_dir === "string" ? ws.current_dir : undefined,
+    projectDir: typeof ws.project_dir === "string" ? ws.project_dir : undefined,
   };
 }
 

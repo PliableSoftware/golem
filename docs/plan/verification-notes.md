@@ -11201,3 +11201,13 @@ Task `proxy-errors-test-flake`. The CI failure: 'maps upstream connection refusa
 **Port reuse.** `closedPort()` binds port 0 and closes it, so the refusal test's target is a released ephemeral port. Measured 20000 consecutive bind/close cycles: the same port came back immediately 5 times (0.025%), 6542 distinct ports. That is only reachable by something else binding in the window; a sibling test file in another worker that grabs that port with a server that accepts and never answers would make the proxy wait (the default headers timeout is far above 20 s) and fit the failure. Not observed, not provable from one CI log, and it does not explain why the next test failed too.
 
 **Conclusion.** No regression found; best explanation is a stalled worker on a loaded CI VM (two consecutive 20 s stalls and two later failures in the file point at the whole worker, not one test). Recorded as environmental. UNVERIFIED: the port-reuse race. If this file fails again, check the CI log for the other files running in that shard and the time between the first and second timeout.
+
+## 2026-12-11 Claude Code status line stdin: which field names the project (docs read)
+
+Source: https://code.claude.com/docs/en/statusline and /hooks (via ctx7 `/websites/code_claude`, read 2026-12-11).
+
+- `cwd` and `workspace.current_dir` are the same value: the **current** directory, which follows every `cd`. Golem read only this.
+- `workspace.project_dir` is **where Claude Code was launched** and "may differ from `cwd` if the working directory changes during a session". Stable across `cd`. Golem ignored it (listed at the 2026-10 statusline note, never used).
+- `workspace.added_dirs`, `workspace.git_worktree`, `workspace.repo.{host,owner,name}` exist; none names a Golem project.
+- `CLAUDE_PROJECT_DIR` is documented as exported to **hook commands** and plugin MCP stdio / LSP servers. No page read documents it for the `statusLine` command: UNVERIFIED there, so the status line tries it as a harmless later candidate only.
+- Why it matters: a nested `docs/.golem/settings.json` (written by pre-0.57.1 `--dir` defaults that used the raw cwd) is the nearest marker from `docs`, so `current_dir`-only resolution drew "off". Resolution is now: first candidate with a `.golem/settings.json` at or above it, in the order `project_dir`, `current_dir`, `CLAUDE_PROJECT_DIR`; hooks try `CLAUDE_PROJECT_DIR` before the payload `cwd`. Git-Bash `/d/x` paths are rewritten to `D:\x` on win32. UNVERIFIED: whether Claude Code on Windows ever reports the `/d/x` form; the rewrite is defensive.
