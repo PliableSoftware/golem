@@ -24,6 +24,7 @@ import path from "node:path";
 // predict the compression gate (verification-notes §86).
 import { resolveEffectiveCompression } from "../compression/effective-level.js";
 import { loadEffectiveConfig } from "../config/index.js";
+import { resolveProjectDir } from "../config/paths.js";
 // `../hooks/session-state.js`, not the `../hooks/index.js` barrel (~446ms — it
 // pulls every hook handler) for one function.
 import { type BlockKind, readSessionState, resolveBlock } from "../hooks/session-state.js";
@@ -80,6 +81,8 @@ export interface SessionInput {
   readonly sevenDayPct?: number | undefined;
   readonly modelName?: string | undefined;
   readonly cwd?: string | undefined;
+  /** `workspace.project_dir` — where Claude Code was launched; does not follow `cd`. */
+  readonly projectDir?: string | undefined;
 }
 
 /** Golem-side state for the line. */
@@ -271,7 +274,23 @@ export function parseSessionInput(raw: string): SessionInput {
     sevenDayPct: num(sevenDay.used_percentage),
     modelName: typeof model.display_name === "string" ? model.display_name : undefined,
     cwd: typeof ws.current_dir === "string" ? ws.current_dir : undefined,
+    projectDir: typeof ws.project_dir === "string" ? ws.project_dir : undefined,
   };
+}
+
+/**
+ * The project root for a status-line payload: the session's `current_dir`
+ * resolved against its launch dir (`workspace.project_dir`, then
+ * `CLAUDE_PROJECT_DIR`). See {@link resolveProjectDir} for which one wins.
+ */
+export function resolveSessionProjectDir(
+  session: SessionInput,
+  env: { readonly CLAUDE_PROJECT_DIR?: string | undefined } = process.env,
+): string {
+  return resolveProjectDir({
+    current: session.cwd,
+    launch: [session.projectDir, env.CLAUDE_PROJECT_DIR],
+  });
 }
 
 /** Short label for the configured upstream (foundry / anthropic / host). */
