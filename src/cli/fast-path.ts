@@ -246,17 +246,11 @@ async function runStatusline(argv: readonly string[]): Promise<void> {
     );
     const session = parseSessionInput(raw);
     // `current_dir` follows every `cd` the session makes, so it is often a
-    // subdirectory — and a nested `.golem` there can shadow the real project.
-    // Every per-project file (`.golem/proxy.pid`, settings, telemetry) hangs off
-    // the project root, and a wrong dir reads the proxy as stopped and draws
-    // "off". `project_dir` is the launch directory and does not move, so it goes
-    // first; the first candidate inside a Golem project wins.
-    const { resolveProjectDir } = await import("../config/paths.js");
-    const dir = resolveProjectDir([
-      session.projectDir,
-      session.cwd,
-      process.env.CLAUDE_PROJECT_DIR,
-    ]);
+    // subdirectory — and a nested `.golem` there can shadow the real project,
+    // reading the proxy as stopped and drawing "off". Resolved against the launch
+    // dir (`project_dir`), which does not move; see `resolveProjectDir`.
+    const { resolveSessionProjectDir } = await import("./statusline.js");
+    const dir = resolveSessionProjectDir(session);
     const golem = await collectGolemState(dir);
     const color = forceColor || (process.stdout.isTTY === true && !process.env.NO_COLOR);
     // The brand is painted from the Golem hex palette, so the line needs the
