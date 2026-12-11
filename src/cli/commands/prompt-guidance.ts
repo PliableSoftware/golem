@@ -354,6 +354,10 @@ export default function register(program: Command): void {
         } catch {
           /* no/!json payload */
         }
+        // Resolve the project root (SessionStart also fires on /clear, /compact and
+        // resume, when the session may have cd'd into a subdirectory).
+        const { projectDirForHook } = await import("../../config/paths.js");
+        cwd = projectDirForHook(cwd);
         const { settings } = await loadEffectiveConfig({ projectDir: cwd });
         const port = settings.proxy.port;
         // R9.23: if the URL is in settings, the daemon should be alive.
